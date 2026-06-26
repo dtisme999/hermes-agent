@@ -17,6 +17,7 @@ from tools.skills_tool import (
     skill_matches_platform,
     skills_list,
     skill_view,
+    skill_run_script,
     MAX_DESCRIPTION_LENGTH,
 )
 
@@ -172,6 +173,34 @@ class TestRequiredEnvironmentVariablesNormalization:
         )
         assert _is_env_var_persisted("EMPTY_HOST_KEY", {}) is False
         assert _is_env_var_persisted("FILLED_KEY", {}) is True
+
+
+class TestSkillRunScript:
+    def test_runs_script_from_skill_scripts_directory(self, tmp_path):
+        with patch("tools.skills_tool.SKILLS_DIR", tmp_path):
+            skill_dir = _make_skill(tmp_path, "scripted")
+            scripts_dir = skill_dir / "scripts"
+            scripts_dir.mkdir()
+            (scripts_dir / "hello.py").write_text(
+                "import os\nprint(os.environ['HERMES_SKILL_DIR'].split('/')[-1])\n",
+                encoding="utf-8",
+            )
+
+            result = json.loads(skill_run_script("scripted", "scripts/hello.py"))
+
+        assert result["success"] is True
+        assert result["exit_code"] == 0
+        assert result["stdout"].strip() == "scripted"
+
+    def test_rejects_non_script_file(self, tmp_path):
+        with patch("tools.skills_tool.SKILLS_DIR", tmp_path):
+            skill_dir = _make_skill(tmp_path, "scripted")
+            (skill_dir / "not-script.py").write_text("print('no')", encoding="utf-8")
+
+            result = json.loads(skill_run_script("scripted", "not-script.py"))
+
+        assert result["success"] is False
+        assert "scripts/" in result["stderr"]
 
 
 # ---------------------------------------------------------------------------

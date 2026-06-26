@@ -83,6 +83,8 @@ from agent.skill_utils import (
     EXCLUDED_SKILL_DIRS as _EXCLUDED_SKILL_DIRS,
     is_skill_support_path as _is_skill_support_path,
 )
+from skill_runtime import SkillRuntime
+from skill_runtime.adapters import build_hermes_skill_runtime
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +111,11 @@ _REMOTE_ENV_BACKENDS = frozenset(
     {"docker", "singularity", "modal", "ssh", "daytona"}
 )
 _secret_capture_callback = None
+
+
+def _build_skill_runtime(task_id: str | None = None) -> SkillRuntime:
+    """Build the standalone runtime with Hermes' current profile/session state."""
+    return build_hermes_skill_runtime(skills_dir=SKILLS_DIR, task_id=task_id)
 
 
 def _skill_lookup_path_error(name: str) -> Optional[str]:
@@ -1510,6 +1517,36 @@ def skill_view(
         return tool_error(str(e), success=False)
 
 
+def skill_run_script(
+    name: str,
+    script_path: str,
+    args: Optional[List[str]] = None,
+    timeout: int = 60,
+    task_id: str = None,
+) -> str:
+    """Run a support script from a skill's ``scripts/`` directory."""
+    try:
+        runtime = _build_skill_runtime(task_id=task_id)
+        result = runtime.run_script(
+            name,
+            script_path,
+            args=args or [],
+            timeout=timeout,
+        )
+        return json.dumps(
+            {
+                "success": result.success,
+                "exit_code": result.exit_code,
+                "stdout": result.stdout,
+                "stderr": result.stderr,
+                "timed_out": result.timed_out,
+                "command": result.command,
+                "cwd": result.cwd,
+            },
+            ensure_ascii=False,
+        )
+    except Exception as e:
+        return tool_error(str(e), success=False)
 
 
 if __name__ == "__main__":
@@ -1593,6 +1630,34 @@ SKILL_VIEW_SCHEMA = {
     },
 }
 
+SKILL_RUN_SCRIPT_SCHEMA = {
+    "name": "skill_run_script",
+    "description": "Run a script from a skill's scripts/ directory. Use this for reusable support scripts shipped with skills after inspecting the skill with skill_view.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "name": {
+                "type": "string",
+                "description": "Skill name.",
+            },
+            "script_path": {
+                "type": "string",
+                "description": "Relative path under the skill directory, starting with scripts/ (for example scripts/check.py).",
+            },
+            "args": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Optional command-line arguments passed to the script.",
+            },
+            "timeout": {
+                "type": "integer",
+                "description": "Timeout in seconds. Defaults to 60.",
+            },
+        },
+        "required": ["name", "script_path"],
+    },
+}
+
 registry.register(
     name="skills_list",
     toolset="skills",
@@ -1633,6 +1698,21 @@ registry.register(
     toolset="skills",
     schema=SKILL_VIEW_SCHEMA,
     handler=_skill_view_with_bump,
+    check_fn=check_skills_requirements,
+    emoji="📚",
+)
+
+registry.register(
+    name="skill_run_script",
+    toolset="skills",
+    schema=SKILL_RUN_SCRIPT_SCHEMA,
+    handler=lambda args, **kw: skill_run_script(
+        args.get("name", ""),
+        args.get("script_path", ""),
+        args=args.get("args") or [],
+        timeout=int(args.get("timeout") or 60),
+        task_id=kw.get("task_id"),
+    ),
     check_fn=check_skills_requirements,
     emoji="📚",
 )
