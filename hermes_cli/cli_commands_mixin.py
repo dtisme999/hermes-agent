@@ -1057,7 +1057,7 @@ class CLICommandsMixin:
         ``/hatch <description>`` runs the full pet pipeline in-process: a base
         look, then one grounded animation row per state, sliced + normalized into
         a spritesheet, then adopted as the active mascot. Progress streams inline
-        (it's ~a minute of image-model calls). In the desktop app this command
+        (it's ~a minute of image-model calls). In interactive surfaces this command
         opens the richer generate overlay instead; here we run it directly.
         """
         from agent.pet import store

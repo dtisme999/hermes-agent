@@ -536,3 +536,15 @@ class TestDisabledToolsetsPlatformBundle:
         from toolsets import bundle_non_core_tools
         # A non-existent bundle resolves to an empty set (no tools), not a crash.
         assert bundle_non_core_tools("hermes-does-not-exist") == set()
+
+    def test_skill_script_runtime_tool_is_exposed_to_agent_toolsets(self):
+        """Runtime skill scripts must be available anywhere skill tools are surfaced."""
+        from model_tools import get_tool_definitions
+
+        for toolset in ["skills", "coding", "hermes-cli", "hermes-acp", "hermes-api-server"]:
+            tools = get_tool_definitions(enabled_toolsets=[toolset], quiet_mode=True)
+            names = {tool["function"]["name"] for tool in tools}
+
+            assert "skills_list" in names
+            assert "skill_view" in names
+            assert "skill_run_script" in names

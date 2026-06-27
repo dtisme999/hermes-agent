@@ -513,7 +513,7 @@ def test_prompt_yes_no_eof_returns_default_instead_of_exiting(monkeypatch):
     """A closed/redirected stdin (EOFError) must yield the default, not abort.
 
     Regression: the Windows gateway start path asks "Install it now?" when the
-    service is not installed; spawned from the desktop app (stdin=DEVNULL) the
+    service is not installed; spawned non-interactively (stdin=DEVNULL) the
     EOFError used to sys.exit(1), killing every desktop-triggered restart."""
     monkeypatch.delenv("HERMES_NONINTERACTIVE", raising=False)
 

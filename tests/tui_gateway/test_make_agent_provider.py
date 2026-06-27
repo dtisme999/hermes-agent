@@ -66,7 +66,7 @@ def test_make_agent_forwards_provider_routing():
     only / ignore / order / require_parameters / data_collection prefs.
 
     Regression for the desktop report (LewisDB): Discord respected
-    provider_routing but the desktop app (tui_gateway backend) built agents
+    provider_routing but the tui_gateway backend built agents
     with no routing prefs, so OpenRouter selected providers at random.
     """
 

@@ -8,7 +8,7 @@
 # "First Last"), %TEMP%/%TMP% can be exposed as an 8.3 short path
 # (C:\Users\FIRST~1.LAS\...). PowerShell's FileSystem provider chokes on the
 # "~1.ext" component when it reaches a provider cmdlet (Tee-Object -FilePath),
-# aborting the Node/Electron install+build stages. install.ps1 expands such
+# aborting the Node install stages. install.ps1 expands such
 # paths to their long form up front; this verifies the helper's contract.
 #
 # We extract just the function from install.ps1 via the AST so the installer's

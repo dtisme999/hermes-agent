@@ -100,13 +100,9 @@ _DETACHED_PROCESS = 0x00000008
 _CREATE_NO_WINDOW = 0x08000000
 # Escape any Win32 job object the parent process belongs to. Without this,
 # a detached child still inherits its parent's job object membership, and
-# when that parent (Electron, Tauri, Windows Terminal, the Desktop GUI's
-# bootstrap-installer) dies, the OS tears down the whole job — taking the
+# when that parent (Windows Terminal or another managed launcher) dies, the OS tears down the whole job — taking the
 # "detached" child with it. Critical for the post-update gateway watcher:
-# Electron spawns the Tauri updater inside its own job, the updater spawns
-# the watcher subprocess; without BREAKAWAY the watcher dies the instant
-# Electron exits, so the gateway never gets respawned after a `hermes
-# update` triggered from the GUI. See fix/windows-gateway-reliability.
+# a managed launcher may spawn a watcher subprocess inside its own job; without BREAKAWAY the watcher dies when the parent exits. See fix/windows-gateway-reliability.
 _CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 
 
@@ -128,12 +124,7 @@ def windows_detach_flags() -> int:
       otherwise appear when launching a console app.  Redundant with
       DETACHED_PROCESS but explicit for clarity.
     - ``CREATE_BREAKAWAY_FROM_JOB`` — escape any job object the parent is
-      in.  Electron (Desktop app) and Tauri (bootstrap installer) wrap
-      their children in job objects; without breakaway, those children
-      die when the parent process exits even if they were spawned with
-      DETACHED_PROCESS.  This was the missing flag that made the
-      post-update gateway respawn watcher silently die alongside the
-      Tauri updater after the Electron Desktop's update flow finished.
+      in.  Some managed launchers wrap their children in job objects; without breakaway, those children die when the parent process exits even if they were spawned with DETACHED_PROCESS.
 
     If a process is in a job that disallows breakaway (rare —
     JOB_OBJECT_LIMIT_BREAKAWAY_OK isn't set), CreateProcess returns

@@ -5,7 +5,7 @@ This is the single load-bearing invariant of the unified provider catalog:
 
     keys(/api/env provider rows) ∪ ids(/api/providers/oauth) ⊇ CANONICAL_PROVIDERS
 
-i.e. every provider the CLI picker offers is configurable from the desktop app,
+i.e. every provider the CLI picker offers is configurable from the web dashboard,
 on one of the two Providers sub-tabs (API keys or Accounts). It is asserted as
 an invariant against the real FastAPI endpoints (not a snapshot / count), so it
 can never silently drift again when a provider plugin is added.

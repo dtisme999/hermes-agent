@@ -187,7 +187,7 @@ class TestFindStaleDashboardPids:
 
     def test_exclude_pids_filters_specified_pids(self):
         """exclude_pids removes specific PIDs from the result — used by
-        the Desktop Electron app to protect its own backend child.  (#37532)
+        managed launchers to protect their own dashboard child.
         """
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = MagicMock(

@@ -1044,10 +1044,10 @@ class TestWebServerEndpoints:
         assert resp.status_code == 400
         assert "base64" in resp.json()["detail"]
 
-    def test_desktop_audio_routes_registered(self):
-        """All three desktop voice endpoints must exist.
+    def test_web_audio_routes_registered(self):
+        """All three web voice endpoints must exist.
 
-        The renderer (apps/desktop) calls /api/audio/transcribe, /speak, and
+        The web renderer calls /api/audio/transcribe, /speak, and
         /elevenlabs/voices. /speak + /voices were silently dropped in a merge
         once; this guards the contract so a future merge can't lose them
         without failing CI.
@@ -6114,38 +6114,3 @@ class TestValidateProviderCredential:
             json={"key": "OPENAI_BASE_URL", "value": "http://127.0.0.1:8000/v1"},
         )
         assert captured["headers"] is None
-
-
-class TestDesktopCronTicker:
-    """The dashboard backend fires cron jobs itself only when desktop-spawned."""
-
-    def _client(self):
-        try:
-            from starlette.testclient import TestClient
-        except ImportError:
-            pytest.skip("fastapi/starlette not installed")
-        from hermes_cli.web_server import app
-
-        return TestClient(app)
-
-    def test_ticker_runs_when_desktop(self, monkeypatch, _isolate_hermes_home):
-        import threading
-        import cron.scheduler as sched
-
-        called = threading.Event()
-        monkeypatch.setattr(sched, "tick", lambda *a, **k: called.set())
-        monkeypatch.setenv("HERMES_DESKTOP", "1")
-
-        with self._client():
-            assert called.wait(3.0), "expected cron tick under HERMES_DESKTOP=1"
-
-    def test_ticker_skipped_without_desktop(self, monkeypatch, _isolate_hermes_home):
-        import threading
-        import cron.scheduler as sched
-
-        called = threading.Event()
-        monkeypatch.setattr(sched, "tick", lambda *a, **k: called.set())
-        monkeypatch.delenv("HERMES_DESKTOP", raising=False)
-
-        with self._client():
-            assert not called.wait(0.5), "ticker must not run outside the desktop app"

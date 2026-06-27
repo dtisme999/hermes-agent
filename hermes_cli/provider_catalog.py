@@ -8,7 +8,7 @@ tabs read separate hand-maintained lists (``_OAUTH_PROVIDER_CATALOG``,
 ``OPTIONAL_ENV_VARS`` + ``PROVIDER_GROUPS``) that nobody kept in sync.  Every
 provider added after those lists were written silently went missing from the
 GUI — e.g. GitHub Copilot showing up only under "tools", or ``openai-api`` being
-configurable from the CLI but not the desktop app.
+configurable from the CLI and web dashboard.
 
 This module fixes that at the root: it derives ONE descriptor per provider from
 the same universe ``hermes model`` renders (``CANONICAL_PROVIDERS``), joining:

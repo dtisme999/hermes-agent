@@ -1611,7 +1611,7 @@ def run_doctor(args):
     if _npm_bin:
         # Each entry: (cwd, label, extra_audit_args)
         # PROJECT_ROOT is audited with --workspaces=false so that the apps/*
-        # glob (which pulls in Electron, node-pty, etc.) is never resolved
+        # glob is never resolved
         # for a routine security check. The web and ui-tui workspaces are
         # audited separately via --workspace flags. See #38772.
         # The WhatsApp bridge may live under a writable HERMES_HOME mirror

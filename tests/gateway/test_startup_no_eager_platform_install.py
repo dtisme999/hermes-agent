@@ -9,7 +9,7 @@ enablement sweep in ``_apply_env_overrides`` used to call ``check_fn`` for
 ``load_gateway_config()`` — which the desktop/dashboard readiness probe
 (``GET /api/status``) awaits synchronously — pip-installed Discord, Telegram,
 Slack, Feishu and Dingtalk even with ``platforms: none``.  That blocked
-startup until every install finished and made the desktop app time out and
+startup until every install finished and made callers time out and
 boot-loop (stuck at 94%).
 
 The fix consults the cheap ``is_connected`` credential check FIRST and only

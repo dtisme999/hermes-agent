@@ -456,12 +456,12 @@ class TestWsRequestIsAllowedGated:
 
 
 class TestWsHostOriginGuardOrigins:
-    """The WS Origin guard must let the packaged desktop shell connect.
+    """The WS Origin guard must allow non-web trusted origins.
 
-    Electron loads the packaged renderer over ``file://``, so its WebSocket
-    handshake carries ``Origin: file://`` (or the opaque ``null``, or a custom
-    ``app://`` scheme). The DNS-rebinding guard only needs to block cross-site
-    http(s) origins — a malicious web page can never forge a non-web origin.
+    Some trusted clients load over ``file://``, so their WebSocket handshake
+    carries ``Origin: file://`` (or the opaque ``null``, or a custom ``app://``
+    scheme). The DNS-rebinding guard only needs to block cross-site http(s)
+    origins — a malicious web page can never forge a non-web origin.
 
     This guard runs only AFTER ``_ws_auth_ok`` has validated the WS credential
     (session token on loopback / ``--insecure`` binds, single-use ``?ticket=``
@@ -500,8 +500,7 @@ class TestWsHostOriginGuardOrigins:
         assert web_server._ws_host_origin_is_allowed(ws) is False
 
     def test_explicit_non_loopback_file_origin_allowed(self, insecure_explicit_host_app):
-        """Packaged Hermes Desktop also uses file:// when connecting to a
-        Tailscale/LAN dashboard bind.
+        """Trusted file:// clients can connect to a Tailscale/LAN dashboard bind.
 
         The WebSocket route calls _ws_auth_ok before this guard, so in
         non-gated mode the legacy session token remains the auth boundary.
@@ -520,13 +519,9 @@ class TestWsHostOriginGuardOrigins:
         assert web_server._ws_host_origin_is_allowed(ws) is False
 
     def test_gated_file_origin_allowed(self, gated_app):
-        # The packaged desktop app drives a remote OAuth-GATED gateway over a
-        # file:// renderer origin. The WS route validates the single-use
-        # ?ticket= in _ws_auth_ok before this guard runs, and a file:// origin
-        # can't be a DNS-rebinding browser attack, so the Origin guard must let
-        # it through. This is the regression that broke desktop → hosted
-        # gateway connections — every WS upgrade got HTTP 403 even with a valid
-        # ticket.
+        # A trusted file:// client can drive a remote OAuth-gated dashboard.
+        # The WS route validates the single-use ?ticket= in _ws_auth_ok before
+        # this guard runs, and file:// cannot be a DNS-rebinding browser attack.
         ws = self._ws(origin="file://", host="fly-app.fly.dev")
         assert web_server._ws_host_origin_is_allowed(ws) is True
 

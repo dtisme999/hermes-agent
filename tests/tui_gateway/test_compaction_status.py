@@ -1,7 +1,7 @@
 """Auto-compaction status re-tagging for the desktop "Summarizing…" indicator.
 
 Auto-compaction reaches the gateway as a generic ``lifecycle`` status. The
-gateway re-tags it as ``kind="compacting"`` so drivers (the desktop app) can
+gateway re-tags it as ``kind="compacting"`` so drivers can
 show an explicit summarizing indicator instead of the transcript appearing to
 silently reset mid-turn.
 """

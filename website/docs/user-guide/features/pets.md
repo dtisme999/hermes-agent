@@ -1,14 +1,14 @@
 ---
 sidebar_position: 11
 title: "Pets (Petdex Mascots)"
-description: "Adopt an animated mascot that reacts to agent activity across the CLI, TUI, and desktop app"
+description: "Adopt an animated mascot that reacts to agent activity across the CLI and TUI"
 ---
 
 # Pets
 
 Hermes can show an animated **pet** — a small mascot sprite that reacts to what
 the agent is doing (idle, running a tool, thinking, finishing, failing) across
-the **CLI**, **TUI**, and **desktop app**. Pets come from the public
+the **CLI** and **TUI**. Pets come from the public
 [petdex](https://github.com/crafter-station/petdex) gallery.
 
 Pets are purely cosmetic. They have **no effect on prompt caching, tokens, or
@@ -44,9 +44,6 @@ terminal supports a graphics protocol (**kitty**, **Ghostty**, **WezTerm**,
 **iTerm2**, or **sixel**). Otherwise it falls back automatically to a truecolor
 Unicode **half-block** rendering. Inside a pipe or redirect (no TTY), terminal
 rendering is disabled by design.
-
-The desktop app draws the pet as a floating sprite on a canvas and toggles it
-from **Settings → Appearance**.
 
 ## Quick start (CLI)
 
@@ -100,43 +97,7 @@ Inside the CLI and TUI you can manage the pet without leaving the session:
 - `/pet <slug>` — adopt a specific pet.
 - `/pet off` — disable the pet.
 
-In the TUI, `/pet list` opens an interactive picker overlay; in the desktop app
-it opens the Cmd+K pet palette.
-
-## Desktop app
-
-In the desktop app you can manage the pet two ways:
-
-- **Cmd+K → "Pets…"** — browse, search, adopt, and toggle pets without leaving
-  the keyboard (mirrors the theme picker).
-- **Settings → Appearance** — the same gallery plus a **size slider** that
-  resizes the floating mascot live as you drag.
-
-Both adopt/toggle/resize the floating mascot in place — size changes apply
-instantly; adopting a new pet lights it up within a moment.
-
-### Pop-out overlay
-
-**Shift-click** the floating pet to pop it out into its own transparent,
-always-on-top desktop window. Out there it stays visible while Hermes is
-minimized (Codex-style), so a glance tells you what the agent is doing.
-
-Gestures once it's popped out:
-
-| Gesture | Action |
-| --- | --- |
-| **Drag** | Move the pet anywhere on screen, even outside the app. Its spot and in/out state persist across restarts. |
-| **Single-click** | Open a mini composer to send a prompt to the most recent session — without surfacing the app. |
-| **Double-click** | Toggle the app window: minimize it if it's up front, restore it if it's hidden. |
-| **Shift-click** | Pop the pet back into the window. |
-| **Mail icon** | Appears only when a turn finished while you were away; click to raise the app on the most recent thread (and mark it read). |
-
-Only the popped-out pet shows a **speech bubble** (`working…`, `thinking…`,
-`your turn`, …) — in-window the app itself is the surface, so the pet stays
-quiet there.
-
-The overlay is a pure puppet of the in-app pet — it carries no separate gateway
-connection and never appears in the dock or app switcher.
+In the TUI, `/pet list` opens an interactive picker overlay.
 
 ## Configuration
 

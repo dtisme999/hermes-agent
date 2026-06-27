@@ -126,27 +126,6 @@ _log = logging.getLogger(__name__)
 # when the same module is used across TestClient instances or uvicorn reloads.
 # ---------------------------------------------------------------------------
 
-def _start_desktop_cron_ticker(stop_event: "threading.Event", interval: int = 60) -> None:
-    """Tick the cron scheduler from inside the desktop dashboard backend.
-
-    The scheduler tick loop normally lives in ``hermes gateway run`` — but the
-    desktop app spawns a ``hermes dashboard`` backend, not a gateway, so a cron
-    a user creates in the app would never fire. We run the resolved cron
-    scheduler provider here (no live adapters; delivery falls back to the
-    per-platform send path).
-
-    Cross-process safe: the built-in provider's ``cron.scheduler.tick`` takes
-    the ``cron/.tick.lock`` file lock, so this never double-fires alongside a
-    real gateway on the same HERMES_HOME — whichever process grabs the lock
-    first wins the tick.
-    """
-    from cron.scheduler_provider import resolve_cron_scheduler
-
-    provider = resolve_cron_scheduler()
-    _log.info("Desktop cron scheduler started (provider=%s, interval=%ds)", provider.name, interval)
-    provider.start(stop_event, interval=interval)
-
-
 def _warm_gateway_module() -> None:
     try:
         import hermes_cli.gateway  # noqa: F401
@@ -182,26 +161,10 @@ async def _lifespan(app: "FastAPI"):
     # the server socket is already open and accepting probes.
     asyncio.get_event_loop().run_in_executor(None, _warm_gateway_module)
 
-    # Desktop-spawned backends (HERMES_DESKTOP=1) fire cron jobs themselves,
-    # since the app has no gateway running the scheduler. Server `hermes
-    # dashboard` is unaffected — it relies on its own gateway.
-    cron_stop: "threading.Event | None" = None
-    cron_thread: "threading.Thread | None" = None
-    if os.getenv("HERMES_DESKTOP") == "1":
-        cron_stop = threading.Event()
-        cron_thread = threading.Thread(
-            target=_start_desktop_cron_ticker,
-            args=(cron_stop,),
-            daemon=True,
-            name="desktop-cron-ticker",
-        )
-        cron_thread.start()
-
     try:
         yield
     finally:
-        if cron_stop is not None:
-            cron_stop.set()
+        pass
 
 
 def _get_event_state(app: "FastAPI"):
@@ -263,7 +226,7 @@ _SESSION_TOKEN = os.environ.get("HERMES_DASHBOARD_SESSION_TOKEN") or secrets.tok
 _SESSION_HEADER_NAME = "X-Hermes-Session-Token"
 
 # In-browser Chat tab (/chat, /api/pty, /api/ws, …).  Always enabled: the
-# desktop app and the dashboard's own Chat tab both drive the agent over the
+# web clients drive the agent over the
 # `/api/ws` + `/api/pty` WebSockets, so the embedded-chat surface is an
 # unconditional part of the dashboard.  Kept as a module-level constant (rather
 # than inlining ``True`` at every gate) so the WS endpoints and the SPA token
@@ -1304,7 +1267,7 @@ def _media_serve_roots() -> list[Path]:
 async def get_media(path: str):
     """Return a gateway-local image file as a base64 data URL.
 
-    Lets remote clients (the desktop app over the network, or the web dashboard
+    Lets remote clients (including the web dashboard
     in a browser) display images the agent wrote to *this* machine's filesystem
     — they can't read the gateway's local disk directly.
 
@@ -1600,7 +1563,7 @@ async def read_managed_file(request: Request, path: str):
 async def download_managed_file(request: Request, path: str):
     """Stream a managed file as an attachment download.
 
-    Remote clients (desktop app, browser dashboard) open agent-written files
+    Remote clients (browser dashboard) open agent-written files
     that live on *this* gateway's disk, not theirs. Auth-gated like every other
     managed-files route — ``auth_middleware`` additionally accepts the session
     token as a ``?token=`` query param here so a shell/browser-opened download
@@ -1834,7 +1797,7 @@ class FsWriteText(BaseModel):
 async def fs_write_text(payload: FsWriteText):
     """Overwrite (or create) a UTF-8 text file for the in-app spot editor.
 
-    Mirrors the local Electron ``hermes:fs:writeText`` hardening: the path is
+    Mirrors local filesystem-write hardening: the path is
     resolved + validated by ``_fs_path``, the parent directory must already
     exist (we never build directory trees), only regular files may be replaced,
     and the payload is size-capped. The write is staged to a sibling temp file
@@ -2829,7 +2792,7 @@ async def check_hermes_update(force: bool = False):
         commits: for git/pip installs that are behind, a list of the commits
                  the local checkout is behind upstream by — each
                  {sha, summary, author, at}. Absent/empty otherwise. The
-                 desktop's remote update overlay renders this as "what's
+                 dashboard update overlay renders this as "what's
                  changed". Additive: existing consumers ignore it.
     """
     if _dashboard_local_update_managed_externally():
@@ -2887,7 +2850,7 @@ async def check_hermes_update(force: bool = False):
         payload["message"] = "You're on the latest version."
     else:
         payload["update_available"] = True
-        # Enrich with the actual commits we're behind by, so the desktop's
+        # Enrich with the actual commits we're behind by, so the dashboard's
         # remote update overlay can show "what's changed". git/pip only;
         # best-effort (empty list on any failure).
         if install_method in ("git", "pip"):
@@ -3150,7 +3113,7 @@ async def get_sessions(
 
     ``archived`` controls how soft-archived sessions are treated:
     ``exclude`` (default) hides them, ``only`` returns just the archived ones
-    (used by the desktop "Archived sessions" settings panel), and ``include``
+    (used by the web "Archived sessions" settings panel), and ``include``
     returns both.
 
     ``order`` controls pagination order: ``created`` (default, by original
@@ -4334,11 +4297,11 @@ async def update_config(body: ConfigUpdate, profile: Optional[str] = None):
 
 
 def _catalog_provider_env_metadata() -> dict:
-    """Map provider env vars → desktop card metadata, derived from the catalog.
+    """Map provider env vars → web card metadata, derived from the catalog.
 
     Returns ``{env_var: {provider, provider_label, description, url, is_password,
     advanced}}`` for every API-key provider in the unified ``provider_catalog()``
-    (i.e. the ``hermes model`` universe). This is what lets the desktop Keys tab
+    (i.e. the ``hermes model`` universe). This is what lets the web Keys tab
     render a card for a provider even when its env var was never hand-added to
     ``OPTIONAL_ENV_VARS`` — closing the drift where CLI-configurable providers
     (openai-api, kilocode, novita, tencent-tokenhub, copilot, …) were missing
@@ -4405,7 +4368,7 @@ def _catalog_provider_env_metadata() -> dict:
         # rather than a pasted API key, so they have no api_key_env_vars. Tag
         # their AWS_* settings to the provider card so they still appear on the
         # Keys tab (otherwise Bedrock — a `hermes model` provider — would be
-        # invisible in the desktop app).
+        # invisible in the web dashboard).
         if d.auth_type == "aws_sdk":
             for aws_var in ("AWS_REGION", "AWS_PROFILE"):
                 existing = meta.get(aws_var, {})
@@ -4447,7 +4410,7 @@ async def get_env_vars(profile: Optional[str] = None):
             # avoid duplicating the (richer) Channels configuration UI.
             "channel_managed": var_name in channel_keys,
             # Provider grouping hints derived from the unified provider catalog
-            # so the desktop Keys tab groups by the SAME provider identity the
+            # so the web Keys tab groups by the SAME provider identity the
             # CLI `hermes model` picker uses (not desktop-only prefix guesses).
             "provider": cat_meta.get("provider", ""),
             "provider_label": cat_meta.get("provider_label", ""),
@@ -4458,7 +4421,7 @@ async def get_env_vars(profile: Optional[str] = None):
         result[var_name] = _row(var_name, info)
     # Synthesize rows for catalog provider env vars that have no hand entry in
     # OPTIONAL_ENV_VARS — these are the providers that were CLI-configurable but
-    # invisible in the desktop app until now.
+    # invisible in the web dashboard until now.
     for var_name in catalog_meta:
         if var_name not in result:
             result[var_name] = _row(var_name, {})
@@ -5991,7 +5954,7 @@ _OAUTH_PROVIDER_CATALOG: tuple[Dict[str, Any], ...] = (
     {
         "id": "xai-oauth",
         "name": "xAI Grok OAuth (SuperGrok / Premium+)",
-        # Loopback PKCE: the desktop's local backend binds a 127.0.0.1
+        # Loopback PKCE: the dashboard's local backend binds a 127.0.0.1
         # callback server, the client opens the browser, and the redirect
         # lands back on the loopback listener — no code to copy/paste.
         "flow": "loopback",
@@ -7694,13 +7657,13 @@ async def get_session_messages(session_id: str, profile: Optional[str] = None):
 async def delete_session_endpoint(session_id: str, profile: Optional[str] = None):
     # ``profile`` deletes a session belonging to another (local) profile by
     # opening its state.db directly. Remote profiles never reach here — the
-    # desktop routes their DELETE to the remote backend. Omit for current/default.
+    # web clients route their DELETE to the remote backend. Omit for current/default.
     db = _open_session_db_for_profile(profile)
     try:
         # Resolve exact ids / unique prefixes like every other session endpoint
         # (detail, messages, rename, export all do). A session that no longer
         # exists is an idempotent success: DELETE's contract is "ensure it's
-        # gone", and the desktop optimistically removes the row then RESTORES it
+        # gone", and the web UI optimistically removes the row then RESTORES it
         # on any error — so a 404 on an already-absent row resurrected a ghost
         # row and surfaced "session not found". /goal + auto-compression churn
         # leaves transient empty rows (reaped by empty-session hygiene) that
@@ -10948,7 +10911,7 @@ async def run_toolset_post_setup(
 # ---------------------------------------------------------------------------
 # Computer Use (cua-driver) — cross-platform readiness + macOS permission grant
 #
-# cua-driver runs on macOS, Windows, and Linux. The desktop card reflects
+# cua-driver runs on macOS, Windows, and Linux. The web card reflects
 # per-OS readiness: on macOS the Accessibility + Screen Recording TCC grants
 # (which attach to cua-driver's OWN identity, com.trycua.driver — not Hermes,
 # so no app entitlement is involved); elsewhere, driver health from
@@ -10959,7 +10922,7 @@ async def run_toolset_post_setup(
 
 @app.get("/api/tools/computer-use/status")
 async def get_computer_use_status(profile: Optional[str] = None):
-    """Cross-platform Computer Use readiness for the desktop card.
+    """Cross-platform Computer Use readiness for the web card.
 
     See ``tools.computer_use.permissions.computer_use_status`` for the payload
     shape. Read-only and fast (shells ``cua-driver doctor`` + macOS
@@ -11409,7 +11372,7 @@ def _ws_host_origin_reason(ws: "WebSocket") -> Optional[str]:
 
     parsed = urllib.parse.urlparse(origin)
     if parsed.scheme not in {"http", "https"}:
-        # Non-web origin (packaged Electron: file://, null, app://). The
+        # Non-web origin (file://, null, app://). The
         # upstream credential check is the real auth boundary; trust it.
         # See _ws_host_origin_is_allowed for the full rationale.
         return None
@@ -12197,7 +12160,7 @@ def mount_spa(application: FastAPI):
         # An unmatched /api/* path is a missing/renamed endpoint, NOT a
         # client-side route. Falling through to index.html here returns
         # `<!doctype html>` with status 200, which makes JSON clients (the
-        # desktop app's fetchJson, dashboard fetch wrappers) blow up with an
+        # dashboard fetch wrappers) blow up with an
         # opaque `SyntaxError: Unexpected token '<'`. Return a real 404 JSON
         # so the caller sees a clear "no such endpoint" instead.
         if full_path == "api" or full_path.startswith("api/"):
@@ -13184,12 +13147,11 @@ def _read_bound_port(server: "uvicorn.Server", fallback: int) -> int:
 def _write_dashboard_ready_file(actual_port: int) -> None:
     """Optionally publish the dashboard port through an atomic ready file.
 
-    Windows Desktop can launch dashboard backends with ``pythonw.exe`` to avoid
-    console flashes. That path cannot rely on stdout for the port announcement,
-    so Electron passes ``HERMES_DESKTOP_READY_FILE`` and waits for this JSON.
-    Normal CLI/dashboard launches still use the stdout READY line below.
+    Managed launchers can set ``HERMES_DASHBOARD_READY_FILE`` when they cannot
+    rely on stdout for the port announcement. Normal CLI/dashboard launches
+    still use the stdout READY line below.
     """
-    target = os.environ.get("HERMES_DESKTOP_READY_FILE")
+    target = os.environ.get("HERMES_DASHBOARD_READY_FILE")
     if not target:
         return
 

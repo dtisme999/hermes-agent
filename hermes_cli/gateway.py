@@ -749,7 +749,7 @@ def _spawn_gateway_restart_watcher(old_pid: int, run_argv: list[str]) -> bool:
         # start_new_session=True maps to os.setsid; on Windows we need
         # explicit creationflags because start_new_session is a no-op there.
         # CREATE_BREAKAWAY_FROM_JOB is critical: the watcher itself may have
-        # been spawned inside a job object (Electron/Tauri parent), and
+        # been spawned inside a job object (managed parent), and
         # without breakaway the respawned gateway would die when that job
         # tears down. See _subprocess_compat.windows_detach_flags().
         _popen_kwargs = {
@@ -793,7 +793,7 @@ def _spawn_gateway_restart_watcher(old_pid: int, run_argv: list[str]) -> bool:
         )
     except OSError:
         # CREATE_BREAKAWAY_FROM_JOB rejected by the parent job object
-        # (Electron, Windows Terminal with restrictive job settings, …).
+        # (Windows Terminal with restrictive job settings, managed launcher, …).
         # Retry without it. POSIX never reaches this branch — there
         # ``start_new_session=True`` cannot raise OSError — so the
         # fallback is only meaningful on Windows.
