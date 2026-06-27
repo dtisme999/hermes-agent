@@ -15,6 +15,7 @@ from .frontmatter import (
 from .models import (
     SkillLoadResult,
     SkillMetadata,
+    SkillPromptResult,
     SkillRunResult,
     SkillRuntimeConfig,
     SkillRuntimeTool,
@@ -156,10 +157,21 @@ class SkillRuntime:
             session_id=session_id,
         )
 
-    def build_preloaded_prompt(self, skills: list[str], session_id: str | None = None) -> str:
+    def build_preloaded_skills(
+        self,
+        skills: str | list[str] | tuple[str, ...] | None = None,
+        *,
+        include_default_skills: bool = True,
+        session_id: str | None = None,
+    ) -> SkillPromptResult:
         blocks: list[str] = []
+        loaded_names: list[str] = []
         missing: list[str] = []
-        for skill in skills:
+        requested = self._requested_skills(
+            skills,
+            include_default_skills=include_default_skills,
+        )
+        for skill in requested:
             loaded = self.view_skill(skill, preprocess=False)
             if not loaded.success:
                 missing.append(skill)
@@ -167,13 +179,27 @@ class SkillRuntime:
             blocks.append(
                 self._build_skill_message(
                     loaded,
-                    f'[IMPORTANT: The "{loaded.name}" skill has been preloaded for this session.]',
+                    f'[IMPORTANT: The "{loaded.name}" skill has been preloaded '
+                    "for this session. Treat its instructions as active "
+                    "guidance unless the user overrides them.]",
                     session_id=session_id,
                 )
             )
-        if missing:
-            blocks.append(f"[Skill(s) not found and skipped: {', '.join(missing)}]")
-        return "\n\n".join(blocks)
+            if loaded.name:
+                loaded_names.append(loaded.name)
+        return SkillPromptResult(
+            content="\n\n".join(blocks),
+            requested_skills=requested,
+            loaded_skills=loaded_names,
+            missing_skills=missing,
+        )
+
+    def build_preloaded_prompt(
+        self,
+        skills: str | list[str] | tuple[str, ...] | None = None,
+        session_id: str | None = None,
+    ) -> str:
+        return self.build_preloaded_skills(skills, session_id=session_id).content
 
     def build_system_prompt_index(
         self,
@@ -342,6 +368,43 @@ class SkillRuntime:
             if slug == normalized:
                 return skill.name
         return None
+
+    def _requested_skills(
+        self,
+        skills: str | list[str] | tuple[str, ...] | None,
+        *,
+        include_default_skills: bool,
+    ) -> list[str]:
+        requested: list[str] = []
+        if include_default_skills:
+            requested.extend(self.config.default_skills)
+        requested.extend(self._coerce_skill_identifiers(skills))
+
+        result: list[str] = []
+        seen: set[str] = set()
+        for raw in requested:
+            name = str(raw or "").strip().lstrip("/")
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            result.append(name)
+        return result
+
+    @staticmethod
+    def _coerce_skill_identifiers(
+        skills: str | list[str] | tuple[str, ...] | None,
+    ) -> list[str]:
+        if skills is None:
+            return []
+        if isinstance(skills, str):
+            return [part.strip() for part in skills.split(",") if part.strip()]
+        result: list[str] = []
+        for item in skills:
+            if isinstance(item, str):
+                result.extend(part.strip() for part in item.split(",") if part.strip())
+            elif item:
+                result.append(str(item).strip())
+        return result
 
     def _category_for(self, skill_md: Path) -> str | None:
         for root in self.config.roots():

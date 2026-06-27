@@ -22,10 +22,23 @@ class SkillRuntimeToolResult:
 
 
 @dataclass(frozen=True)
+class SkillPromptResult:
+    content: str
+    requested_skills: list[str] = field(default_factory=list)
+    loaded_skills: list[str] = field(default_factory=list)
+    missing_skills: list[str] = field(default_factory=list)
+
+    @property
+    def success(self) -> bool:
+        return not self.missing_skills
+
+
+@dataclass(frozen=True)
 class SkillRuntimeConfig:
     skills_dir: Path
     external_dirs: tuple[Path, ...] = ()
     disabled_skills: frozenset[str] = frozenset()
+    default_skills: tuple[str, ...] = ()
     platform: str | None = None
     env: dict[str, str] | None = None
     session_id: str | None = None

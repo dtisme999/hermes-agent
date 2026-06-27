@@ -67,6 +67,55 @@ def test_runtime_builds_invocation_message_for_loaded_skill(tmp_path):
     assert f"[Skill directory: {skills_root / 'fresh-skill'}]" in message
 
 
+def test_runtime_builds_preloaded_prompt_from_default_skills(tmp_path):
+    skills_root = tmp_path / "skills"
+    skills_root.mkdir()
+    _make_skill(skills_root, "default-one", body="Default one instructions.")
+    _make_skill(skills_root, "default-two", body="Default two instructions.")
+
+    runtime = SkillRuntime(
+        SkillRuntimeConfig(
+            skills_dir=skills_root,
+            default_skills=("default-one", "default-two"),
+        )
+    )
+
+    result = runtime.build_preloaded_skills()
+
+    assert result.success is True
+    assert result.loaded_skills == ["default-one", "default-two"]
+    assert result.missing_skills == []
+    assert 'preloaded for this session' in result.content
+    assert "Default one instructions." in result.content
+    assert "Default two instructions." in result.content
+
+
+def test_runtime_builds_preloaded_prompt_from_default_and_requested_skills(tmp_path):
+    skills_root = tmp_path / "skills"
+    skills_root.mkdir()
+    _make_skill(skills_root, "base", body="Base instructions.")
+    _make_skill(skills_root, "extra", body="Extra instructions.")
+
+    runtime = SkillRuntime(
+        SkillRuntimeConfig(
+            skills_dir=skills_root,
+            default_skills=("base",),
+        )
+    )
+
+    result = runtime.build_preloaded_skills(
+        ["extra", "base", "missing"],
+        session_id="sess-1",
+    )
+
+    assert result.success is False
+    assert result.requested_skills == ["base", "extra", "missing"]
+    assert result.loaded_skills == ["base", "extra"]
+    assert result.missing_skills == ["missing"]
+    assert result.content.count("Base instructions.") == 1
+    assert "Extra instructions." in result.content
+
+
 def test_runtime_runs_python_support_script_with_skill_environment(tmp_path):
     skills_root = tmp_path / "skills"
     skills_root.mkdir()
