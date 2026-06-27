@@ -12,7 +12,14 @@ from .frontmatter import (
     skill_matches_environment,
     skill_matches_platform,
 )
-from .models import SkillLoadResult, SkillMetadata, SkillRunResult, SkillRuntimeConfig
+from .models import (
+    SkillLoadResult,
+    SkillMetadata,
+    SkillRunResult,
+    SkillRuntimeConfig,
+    SkillRuntimeTool,
+    SkillRuntimeToolResult,
+)
 from .paths import (
     collect_linked_files,
     iter_skill_index_files,
@@ -193,6 +200,36 @@ class SkillRuntime:
             + "\n</available_skills>\n"
             "\nOnly proceed without loading a skill if genuinely none are relevant to the task."
         )
+
+    def list_tools(self) -> list[SkillRuntimeTool]:
+        return sorted(self.config.tools.values(), key=lambda tool: tool.name)
+
+    def run_tool(self, name: str, args: dict[str, object] | None = None) -> SkillRuntimeToolResult:
+        tool = self.config.tools.get(name)
+        if tool is None:
+            return SkillRuntimeToolResult(
+                success=False,
+                name=name,
+                error=f"Runtime tool '{name}' not found.",
+            )
+        if tool.handler is None:
+            return SkillRuntimeToolResult(
+                success=False,
+                name=name,
+                error=f"Runtime tool '{name}' has no handler.",
+            )
+        try:
+            return SkillRuntimeToolResult(
+                success=True,
+                name=tool.name,
+                output=tool.handler(dict(args or {})),
+            )
+        except Exception as exc:
+            return SkillRuntimeToolResult(
+                success=False,
+                name=tool.name,
+                error=str(exc),
+            )
 
     def run_script(
         self,

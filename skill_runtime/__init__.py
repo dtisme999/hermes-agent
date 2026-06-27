@@ -9,6 +9,8 @@ from .models import (
     SkillMetadata,
     SkillRunResult,
     SkillRuntimeConfig,
+    SkillRuntimeTool,
+    SkillRuntimeToolResult,
 )
 from .runtime import SkillRuntime
 
@@ -18,4 +20,6 @@ __all__ = [
     "SkillRunResult",
     "SkillRuntime",
     "SkillRuntimeConfig",
+    "SkillRuntimeTool",
+    "SkillRuntimeToolResult",
 ]

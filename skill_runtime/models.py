@@ -2,7 +2,23 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+
+
+@dataclass(frozen=True)
+class SkillRuntimeTool:
+    name: str
+    description: str = ""
+    parameters: dict[str, Any] = field(default_factory=dict)
+    handler: Callable[[dict[str, Any]], Any] | None = None
+
+
+@dataclass(frozen=True)
+class SkillRuntimeToolResult:
+    success: bool
+    name: str
+    output: Any = None
+    error: str | None = None
 
 
 @dataclass(frozen=True)
@@ -19,6 +35,7 @@ class SkillRuntimeConfig:
     script_timeout: int = 60
     output_limit: int = 120_000
     provider_credential_blocklist: frozenset[str] = frozenset()
+    tools: dict[str, SkillRuntimeTool] = field(default_factory=dict)
 
     def roots(self) -> list[Path]:
         roots = [self.skills_dir]

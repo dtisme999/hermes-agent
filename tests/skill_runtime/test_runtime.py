@@ -1,7 +1,7 @@
 import os
 import sys
 
-from skill_runtime import SkillRuntime, SkillRuntimeConfig
+from skill_runtime import SkillRuntime, SkillRuntimeConfig, SkillRuntimeTool
 
 
 def _make_skill(root, name, frontmatter_extra="", body="Follow these steps."):
@@ -145,3 +145,64 @@ def test_runtime_does_not_pass_undeclared_environment_variables(tmp_path, monkey
 
     assert result.success is True
     assert result.stdout.strip() == "missing"
+
+
+def test_runtime_runs_registered_host_tool(tmp_path):
+    skills_root = tmp_path / "skills"
+    skills_root.mkdir()
+
+    def uppercase(args):
+        return {"value": args["text"].upper()}
+
+    runtime = SkillRuntime(
+        SkillRuntimeConfig(
+            skills_dir=skills_root,
+            tools={
+                "uppercase": SkillRuntimeTool(
+                    name="uppercase",
+                    description="Uppercase text.",
+                    parameters={
+                        "type": "object",
+                        "properties": {"text": {"type": "string"}},
+                        "required": ["text"],
+                    },
+                    handler=uppercase,
+                )
+            },
+        )
+    )
+
+    assert runtime.list_tools()[0].name == "uppercase"
+
+    result = runtime.run_tool("uppercase", {"text": "runtime"})
+
+    assert result.success is True
+    assert result.name == "uppercase"
+    assert result.output == {"value": "RUNTIME"}
+
+
+def test_runtime_wraps_registered_host_tool_errors(tmp_path):
+    skills_root = tmp_path / "skills"
+    skills_root.mkdir()
+
+    def fail(_args):
+        raise RuntimeError("boom")
+
+    runtime = SkillRuntime(
+        SkillRuntimeConfig(
+            skills_dir=skills_root,
+            tools={
+                "fail": SkillRuntimeTool(
+                    name="fail",
+                    description="Fail predictably.",
+                    handler=fail,
+                )
+            },
+        )
+    )
+
+    result = runtime.run_tool("fail", {})
+
+    assert result.success is False
+    assert result.name == "fail"
+    assert result.error == "boom"
