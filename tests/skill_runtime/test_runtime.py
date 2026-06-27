@@ -47,6 +47,32 @@ def test_runtime_lists_and_views_new_skill_from_startup_roots(tmp_path):
     }
 
 
+def test_runtime_lists_nested_support_files(tmp_path):
+    skills_root = tmp_path / "skills"
+    skills_root.mkdir()
+    skill_dir = _make_skill(skills_root, "nested")
+    (skill_dir / "references" / "layouts").mkdir(parents=True)
+    (skill_dir / "references" / "layouts" / "bento.md").write_text(
+        "bento layout",
+        encoding="utf-8",
+    )
+    (skill_dir / "scripts" / "helpers").mkdir(parents=True)
+    (skill_dir / "scripts" / "helpers" / "check.py").write_text(
+        "print('ok')",
+        encoding="utf-8",
+    )
+
+    runtime = SkillRuntime(SkillRuntimeConfig(skills_dir=skills_root))
+
+    loaded = runtime.view_skill("nested")
+
+    assert loaded.success is True
+    assert loaded.linked_files == {
+        "references": ["references/layouts/bento.md"],
+        "scripts": ["scripts/helpers/check.py"],
+    }
+
+
 def test_runtime_builds_invocation_message_for_loaded_skill(tmp_path):
     skills_root = tmp_path / "skills"
     skills_root.mkdir()

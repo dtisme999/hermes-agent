@@ -108,7 +108,7 @@ def collect_linked_files(skill_dir: Path) -> dict[str, list[str]]:
             continue
         items: list[str] = []
         for glob in globs:
-            iterator = base.rglob(glob) if dirname in {"templates", "assets"} else base.glob(glob)
+            iterator = base.rglob(glob)
             for path in iterator:
                 if path.is_file() and not path.is_symlink():
                     items.append(str(path.relative_to(skill_dir)))
